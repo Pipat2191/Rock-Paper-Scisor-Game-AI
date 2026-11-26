@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rock Paper Scissors AI</title>
+<style>
+:root{--bg:#f6f5f1;--card:#ffffff;--text:#1f2328;--muted:#6b7280;--accent:#5b5bd6;--track:#e6e6ee;--win:#1a7f4b;--lose:#c0392b;--tie:#8a6d00;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16171a;--card:#23252a;--text:#ececf0;--muted:#9aa0aa;--accent:#8b8bf0;--track:#34363d;--win:#4cc38a;--lose:#ff7b6b;--tie:#e5c04d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16171a;--card:#23252a;--text:#ececf0;--muted:#9aa0aa;--accent:#8b8bf0;--track:#34363d;--win:#4cc38a;--lose:#ff7b6b;--tie:#e5c04d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:420px;padding:20px 16px 32px;text-align:center}
+h1{font-size:1.35rem;margin:8px 0 4px}
+.sub{color:var(--muted);font-size:.85rem;margin:0 0 14px}
+.score{display:flex;gap:10px;margin-bottom:12px}
+.box{flex:1;background:var(--card);border-radius:14px;padding:10px}
+.box small{display:block;color:var(--muted);font-size:.78rem}
+.box b{font-size:1.6rem}
+.arena{background:var(--card);border-radius:14px;padding:14px;display:flex;justify-content:space-around;align-items:center;min-height:100px}
+.hand{font-size:3.2rem;line-height:1}
+.hand span{display:block;font-size:.75rem;color:var(--muted);margin-top:6px}
+.vs{color:var(--muted);font-weight:700}
+#msg{font-size:1.25rem;font-weight:700;margin:12px 0 4px;min-height:1.5em}
+#pred{color:var(--muted);font-size:.85rem;min-height:1.3em;margin-bottom:12px}
+.win{color:var(--win)}.lose{color:var(--lose)}.tie{color:var(--tie)}
+.btns{display:flex;gap:10px}
+.btns button{flex:1;font-size:2.1rem;padding:12px 0;background:var(--card);border:2px solid transparent;border-radius:14px;cursor:pointer;color:var(--text)}
+.btns button:active,.btns button:hover{border-color:var(--accent)}
+.btns button span{display:block;font-size:.75rem;color:var(--muted);margin-top:4px}
+.train{background:var(--card);border-radius:14px;padding:14px;margin-top:18px;text-align:left}
+.train h2{font-size:1rem;margin:0 0 2px}
+.train p{color:var(--muted);font-size:.8rem;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.9rem}
+.row .lab{width:1.8rem;text-align:center;font-size:1.3rem}
+.track{flex:1;height:14px;background:var(--track);border-radius:8px;overflow:hidden}
+.fill{height:100%;background:var(--accent);border-radius:8px;transition:width .35s}
+.pct{width:6.2rem;text-align:right;font-variant-numeric:tabular-nums}
+.stat{display:flex;justify-content:space-between;font-size:.85rem;margin-top:10px;padding-top:10px;border-top:1px solid var(--track)}
+.links{margin-top:14px}
+.links button{background:none;border:none;color:var(--accent);font-size:.9rem;cursor:pointer;text-decoration:underline;margin:0 8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>✊ ✋ ✌️ Rock Paper Scissors AI</h1>
+  <p class="sub">The computer learns from your moves. Can you stay unpredictable?</p>
+  <div class="score">
+    <div class="box"><small>You</small><b id="ps">0</b></div>
+    <div class="box"><small>Ties</small><b id="ts">0</b></div>
+    <div class="box"><small>Computer</small><b id="cs">0</b></div>
+  </div>
+  <div class="arena">
+    <div class="hand" id="ph">❔<span>You</span></div>
+    <div class="vs">VS</div>
+    <div class="hand" id="ch">❔<span>Computer</span></div>
+  </div>
+  <div id="msg">Pick your move!</div>
+  <div id="pred"></div>
+  <div class="btns">
+    <button data-m="rock" aria-label="Rock">✊<span>Rock</span></button>
+    <button data-m="paper" aria-label="Paper">✋<span>Paper</span></button>
+    <button data-m="scissors" aria-label="Scissors">✌️<span>Scissors</span></button>
+  </div>
+
+  <section class="train">
+    <h2>📊 Training data: what you play</h2>
+    <p id="status">The AI is waiting for data.</p>
+    <div id="bars"></div>
+    <div class="stat"><span>Rounds of data</span><b id="rounds">0</b></div>
+    <div class="stat" style="border:none;margin-top:4px;padding-top:0"><span>AI guessed your move correctly</span><b id="acc">–</b></div>
+  </section>
+
+  <div class="links">
+    <button id="resetScore">Reset score</button>
+    <button id="resetData">Reset training data</button>
+  </div>
+</main>
+<script>
+var E = {rock: "✊", paper: "✋", scissors: "✌️"};
+var NAME = {rock: "Rock", paper: "Paper", scissors: "Scissors"};
+var BEATS = {rock: "scissors", paper: "rock", scissors: "paper"};
+var MOVES = ["rock", "paper", "scissors"];
+var KEY = "rps-ai-data-v1";
+var WARMUP = 3;
+var $ = function (id) { return document.getElementById(id); };
+
+function zero() { return {rock: 0, paper: 0, scissors: 0}; }
+function fresh() {
+  return {counts: zero(), trans: {rock: zero(), paper: zero(), scissors: zero()},
+          last: null, rounds: 0, guesses: 0, hits: 0};
+}
+
+var d = fresh();
+var s = {p: 0, t: 0, c: 0};
+
+try {
+  var saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && saved.counts && saved.trans) d = saved;
+} catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+}
+
+function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+
+// The "model": mixes how often you play each move with what you tend to play after your last move.
+function predict() {
+  if (d.rounds < WARMUP) return null;
+  var p = {};
+  var row = d.last ? d.trans[d.last] : null;
+  var rowTotal = row ? row.rock + row.paper + row.scissors : 0;
+  MOVES.forEach(function (m) {
+    var freq = d.counts[m] / d.rounds;
+    p[m] = rowTotal >= 2 ? 0.5 * freq + 0.5 * (row[m] / rowTotal) : freq;
+  });
+  var top = Math.max(p.rock, p.paper, p.scissors);
+  var best = MOVES.filter(function (m) { return Math.abs(p[m] - top) < 1e-9; });
+  return {move: pick(best), prob: top};
+}
+
+function counter(move) {
+  return MOVES.filter(function (m) { return BEATS[m] === move; })[0];
+}
+
+function play(player) {
+  var pr = predict();
+  var comp = pr ? counter(pr.move) : pick(MOVES);
+
+  $("ph").innerHTML = E[player] + "<span>You</span>";
+  $("ch").innerHTML = E[comp] + "<span>Computer</span>";
+
+  var msg = $("msg");
+  if (player === comp) { s.t++; msg.textContent = "It’s a tie!"; msg.className = "tie"; }
+  else if (BEATS[player] === comp) { s.p++; msg.textContent = "You win! 🎉"; msg.className = "win"; }
+  else { s.c++; msg.textContent = "Computer wins!"; msg.className = "lose"; }
+
+  if (pr) {
+    d.guesses++;
+    var right = pr.move === player;
+    if (right) d.hits++;
+    $("pred").textContent = "AI expected " + E[pr.move] + " " + NAME[pr.move] +
+      " (" + Math.round(pr.prob * 100) + "% sure), and was " + (right ? "right." : "wrong.");
+  } else {
+    $("pred").textContent = "Warm-up: the AI is collecting data, so it plays randomly.";
+  }
+
+  // Train on this new human move
+  d.counts[player]++;
+  if (d.last) d.trans[d.last][player]++;
+  d.last = player;
+  d.rounds++;
+  save();
+  render();
+}
+
+function render() {
+  $("ps").textContent = s.p;
+  $("ts").textContent = s.t;
+  $("cs").textContent = s.c;
+  $("rounds").textContent = d.rounds;
+
+  var html = "";
+  MOVES.forEach(function (m) {
+    var pct = d.rounds ? (d.counts[m] / d.rounds) * 100 : 0;
+    html += '<div class="row"><span class="lab">' + E[m] + '</span>' +
+      '<div class="track"><div class="fill" style="width:' + pct + '%"></div></div>' +
+      '<span class="pct">' + pct.toFixed(0) + '% (' + d.counts[m] + ')</span></div>';
+  });
+  $("bars").innerHTML = html;
+
+  $("acc").textContent = d.guesses ? Math.round((d.hits / d.guesses) * 100) + "% (" + d.hits + "/" + d.guesses + ")" : "–";
+
+  if (d.rounds < WARMUP) {
+    $("status").textContent = "Play " + (WARMUP - d.rounds) + " more round" + (WARMUP - d.rounds === 1 ? "" : "s") + " and the AI starts learning.";
+  } else {
+    var top = MOVES.slice().sort(function (a, b) { return d.counts[b] - d.counts[a]; })[0];
+    $("status").textContent = "The AI has learned that you play " + NAME[top] + " the most.";
+  }
+}
+
+document.querySelectorAll(".btns button").forEach(function (b) {
+  b.addEventListener("click", function () { play(b.dataset.m); });
+});
+
+function resetView() {
+  $("ph").innerHTML = "❔<span>You</span>";
+  $("ch").innerHTML = "❔<span>Computer</span>";
+  $("msg").textContent = "Pick your move!";
+  $("msg").className = "";
+  $("pred").textContent = "";
+}
+
+$("resetScore").addEventListener("click", function () {
+  s = {p: 0, t: 0, c: 0};
+  resetView();
+  render();
+});
+
+$("resetData").addEventListener("click", function () {
+  d = fresh();
+  s = {p: 0, t: 0, c: 0};
+  save();
+  resetView();
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
